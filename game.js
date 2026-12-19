@@ -1172,7 +1172,7 @@ async function drawStory(shift) {
   pen.shadowColor = "transparent";
   write("ใครทำไวกว่านี้บ้าง", 1452, 58, "#fff6dd");
   write(GAME_URL.replace("https://", ""), 1519, 42, "#ffcf5c");
-  write("ผู้จัดทำ Aumzaap", 1572, 32, "#fff6dd");
+  write("Developed by นักเรียนไอที", 1572, 32, "#fff6dd");
   return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("no picture")), "image/jpeg", .92));
 }
 async function openShare() {

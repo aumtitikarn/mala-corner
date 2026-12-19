@@ -26,6 +26,4 @@ Settings → Pages → Source: **Deploy from a branch** → เลือก `mai
 | `game.js` | วัตถุดิบ เมนู และตรรกะเกม |
 | `assets/` | รูปภาพ |
 
-## ผู้จัดทำ
-
-Aumzaap
+Developed by นักเรียนไอที
