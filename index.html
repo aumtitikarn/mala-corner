@@ -94,6 +94,7 @@
         <progress id="progress" aria-labelledby="progress-label"></progress>
         <p class="feedback" id="feedback" role="status"></p>
         <button class="primary" id="action" type="button" disabled></button>
+        <div class="bill-tools"><button class="secondary" id="pause-open" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg>พัก</button><button class="secondary" id="restart" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v5h5M5.6 10A7.5 7.5 0 1 1 5 15"/></svg>เริ่มใหม่</button></div>
       </div>
     <p class="served-count" id="served">เสิร์ฟแล้ว 0 ออเดอร์</p>
     </aside>
@@ -101,6 +102,7 @@
 </main>
 <dialog id="start" aria-labelledby="start-title"><form method="dialog"><h2 id="start-title">พร้อมเข้ากะไหม</h2><p>กะละ 5 บิล เมนูสุ่มทุกครั้ง ทำให้ครบเร็วที่สุดเพื่อขึ้นบอร์ดพนักงานดีเด่น 10 อันดับ นาฬิกาเริ่มเดินทันทีที่กดเข้ากะ และหยุดพักหลังเสิร์ฟแต่ละบิล</p><div class="dialog-actions"><button class="secondary" type="button" id="start-board">ดูบอร์ด</button><button class="primary" type="submit" autofocus>เข้ากะ</button></div></form></dialog>
 <dialog id="result" aria-labelledby="result-title"><h2 id="result-title">จบกะแล้ว</h2><span class="result-time" id="result-time"></span><p id="result-text"></p><form id="name-form"><label for="staff-name">ชื่อพนักงาน</label><input id="staff-name" maxlength="16" autocomplete="off" aria-describedby="name-note" required><p class="name-note" id="name-note" role="status"></p><div class="dialog-actions"><button class="primary" id="name-save" type="submit">ขึ้นบอร์ด</button></div></form><div class="dialog-actions" id="result-actions"><button class="secondary" type="button" id="result-board">ดูบอร์ด</button><button class="primary" type="button" id="result-again">เข้ากะใหม่</button></div></dialog>
+<dialog id="pause" aria-labelledby="pause-title"><form method="dialog"><h2 id="pause-title"></h2><p id="pause-text"></p><div class="dialog-actions"><button class="secondary" type="button" id="pause-restart">เริ่มใหม่</button><button class="primary" type="submit" autofocus>เล่นต่อ</button></div></form></dialog>
 <dialog id="board" aria-labelledby="board-title"><div class="catalog-head"><h2 id="board-title">พนักงานดีเด่น</h2><form method="dialog"><button class="icon-button" aria-label="ปิดบอร์ด">×</button></form></div><p class="board-note" id="board-note" role="status"></p><ol id="board-list"></ol><div class="dialog-actions" id="board-actions"><button class="primary" type="button" id="board-again">เข้ากะใหม่</button></div></dialog>
 <dialog id="catalog" aria-labelledby="catalog-title"><div class="catalog-head"><h2 id="catalog-title">เมนูร้าน</h2><form method="dialog"><button class="icon-button" aria-label="ปิดเมนู">×</button></form></div><p id="catalog-hint"></p><div id="recipes"></div></dialog>
 <dialog id="instructions">

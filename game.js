@@ -405,7 +405,7 @@ function pickUp(id) {
     addIngredient(id);
   } else {
     held = id;
-    playTone(360);
+    sfx("pick");
     tell(`คีบ${foodById.get(id).name}แล้ว นำไปใส่หม้อ`);
   }
   showHeld();
@@ -514,11 +514,11 @@ function addIngredient(id) {
   const count = selected.filter(value => value === id).length;
   if (count >= (wants[id] ?? 0)) {
     tell(wants[id] ? `ใส่${foodById.get(id).name}ครบแล้ว` : `บิลนี้ไม่มี${foodById.get(id).name}`, "error");
-    playTone(196);
+    sfx("wrong");
     return;
   }
   selected.push(id);
-  playTone(420 + 24 * selected.length);
+  sfx("drop", selected.length);
   render();
 }
 
@@ -560,6 +560,7 @@ function render() {
   const lastServed = phase === "served" && shiftDone();
   get("action").innerHTML = icon(state.icon) + (lastServed ? "ดูผลกะนี้" : state.action);
   get("shift-count").textContent = `บิลที่ ${shiftOrder + 1} จาก ${ORDERS_PER_SHIFT}`;
+  get("pause-open").disabled = lastServed || !shiftActive;
   if (lastServed) get("guide-text").textContent = "ครบทุกบิลแล้ว ดูเวลาของกะนี้";
   get("action").disabled = phase === "cooking" || (phase === "prep" && !complete);
   get("bowl").disabled = phase !== "ready";
@@ -610,6 +611,7 @@ function render() {
 }
 
 function cookingTick(now) {
+  if (pausedAt !== null || phase !== "cooking") return;
   const percentage = Math.min(100, Math.round((now - cookStart) / cookingDuration * 100));
   get("progress").value = percentage;
   get("progress-count").textContent = `${percentage}%`;
@@ -618,7 +620,7 @@ function cookingTick(now) {
     return;
   }
   phase = "ready";
-  playTone(660);
+  sfx("ready");
   render();
   if (document.activeElement === document.body) get("action").focus({ preventScroll: true });
 }
@@ -630,7 +632,7 @@ function serve() {
   phase = "served";
   pauseClock();
   if (shiftDone() && BOARD_API) boardRequest = loadBoard();
-  playTone(840);
+  sfx("serve");
   render();
 }
 
@@ -639,7 +641,7 @@ get("action").addEventListener("click", () => {
     phase = "cooking";
     cookStart = performance.now();
     if (art.served[recipeIndex]) new Image().src = art.served[recipeIndex];
-    playTone(330);
+    sfx("boil");
     render();
     requestAnimationFrame(cookingTick);
   } else if (phase === "ready") {
@@ -662,30 +664,183 @@ get("bowl").addEventListener("click", () => {
   get("action").focus({ preventScroll: true });
 });
 get("help").addEventListener("click", () => get("instructions").showModal());
-get("sound").addEventListener("click", () => {
-  muted = !muted;
+// --- sound: everything is synthesised, in the five-note scale ---
+const SOUND_KEY = "mala-corner-sound";
+const STEP = 60 / 104 / 2; // one eighth note
+// Scale steps per eighth note; null is a rest. 0 is D4, 5 is D5.
+const PHRASES = [
+  [5, null, 7, 6, 5, null, 3, null, 4, null, 5, 3, 2, null, null, null],
+  [2, null, 3, 4, 5, null, 7, null, 8, null, 7, 5, 6, null, null, null],
+  [5, null, 7, 6, 5, null, 3, null, 4, 5, 4, 3, 2, null, 0, null],
+  [8, 7, 5, null, 7, 5, 4, null, 5, 4, 2, null, 3, null, null, null],
+  [0, null, 2, 3, 4, null, 2, null, 3, null, 4, 6, 5, null, null, null],
+  [7, null, 6, 5, 3, null, 4, 5, 2, null, 3, 1, 0, null, null, null]
+];
+const BASS = [[-5, -2], [-3, -2], [-5, -2], [-2, -4], [-5, -3], [-3, -5]];
+const FLUTE = [null, null, [7, 5], [5, 3], [4, 5], [3, 0]];
+let kit = null;
+let musicStep = 0;
+let nextStep = 0;
+
+function createKit(ctx, out) {
+  const master = ctx.createGain();
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -10;
+  limiter.ratio.value = 8;
+  master.gain.value = .75;
+  master.connect(limiter).connect(out);
+  const bus = gain => {
+    const node = ctx.createGain();
+    node.gain.value = gain;
+    node.connect(master);
+    return node;
+  };
+  const music = bus(.34);
+  const effects = bus(.8);
+  const strings = new Map();
+  const pitch = step => 293.66 * 2 ** ((12 * Math.floor(step / 5) + [0, 2, 4, 7, 9][((step % 5) + 5) % 5]) / 12);
+
+  // Plucked string (Karplus-Strong), rendered once per note.
+  function string(step) {
+    if (strings.has(step)) return strings.get(step);
+    const rate = ctx.sampleRate;
+    const period = Math.round(rate / pitch(step));
+    const length = Math.floor(rate * 1.9);
+    const buffer = ctx.createBuffer(1, length, rate);
+    const data = buffer.getChannelData(0);
+    let last = 0;
+    let mean = 0;
+    for (let i = 0; i <= period; i += 1) {
+      last = last * .35 + (Math.random() * 2 - 1) * .65;
+      data[i] = last;
+      mean += last / (period + 1);
+    }
+    for (let i = 0; i <= period; i += 1) data[i] -= mean;
+    for (let i = period + 1; i < length; i += 1) data[i] = (data[i - period] + data[i - period - 1]) * .4985;
+    for (let i = 0; i < length; i += 1) data[i] *= Math.min(1, (length - i) / (rate * .3));
+    const note = { buffer, tune: pitch(step) / (rate / (period + .5)) };
+    strings.set(step, note);
+    return note;
+  }
+  function pluck(step, time, gain, dest = effects, bend = false) {
+    const source = ctx.createBufferSource();
+    const level = ctx.createGain();
+    const { buffer, tune } = string(step);
+    source.buffer = buffer;
+    source.playbackRate.setValueAtTime(bend ? tune * .945 : tune, time);
+    if (bend) source.playbackRate.linearRampToValueAtTime(tune, time + .11);
+    level.gain.value = gain;
+    source.connect(level).connect(dest);
+    source.start(time);
+  }
+  function ring(frequency, time, gain, decay, dest = effects, end = frequency, type = "sine") {
+    const wave = ctx.createOscillator();
+    const level = ctx.createGain();
+    wave.type = type;
+    wave.frequency.setValueAtTime(frequency, time);
+    if (end !== frequency) wave.frequency.exponentialRampToValueAtTime(end, time + decay * .6);
+    level.gain.setValueAtTime(.0001, time);
+    level.gain.exponentialRampToValueAtTime(gain, time + .006);
+    level.gain.exponentialRampToValueAtTime(.0001, time + decay);
+    wave.connect(level).connect(dest);
+    wave.start(time);
+    wave.stop(time + decay + .02);
+  }
+  function gong(time, gain, base = 132) {
+    [[1, 1, 2.6], [1.48, .6, 2.1], [1.94, .5, 1.6], [2.56, .4, 1.1], [3.17, .28, .8], [4.23, .2, .5]]
+      .forEach(([ratio, level, decay]) => ring(base * ratio * 1.04, time, gain * level * .5, decay, effects, base * ratio));
+  }
+  function block(time, frequency, gain, dest = effects) {
+    ring(frequency, time, gain, .07, dest, frequency * .8);
+    ring(frequency * 2.4, time, gain * .4, .03, dest);
+  }
+  function flute(step, time, length, gain) {
+    const wave = ctx.createOscillator();
+    const sway = ctx.createOscillator();
+    const depth = ctx.createGain();
+    const level = ctx.createGain();
+    const soft = ctx.createBiquadFilter();
+    wave.type = "triangle";
+    wave.frequency.value = pitch(step);
+    sway.frequency.value = 5.2;
+    depth.gain.setValueAtTime(0, time);
+    depth.gain.linearRampToValueAtTime(pitch(step) * .008, time + length * .5);
+    soft.type = "lowpass";
+    soft.frequency.value = 2200;
+    level.gain.setValueAtTime(0, time);
+    level.gain.linearRampToValueAtTime(gain, time + .12);
+    level.gain.setValueAtTime(gain, time + length - .25);
+    level.gain.linearRampToValueAtTime(0, time + length);
+    sway.connect(depth).connect(wave.frequency);
+    wave.connect(soft).connect(level).connect(music);
+    for (const node of [wave, sway]) { node.start(time); node.stop(time + length + .02); }
+  }
+  const sweep = (steps, time, gap, gain) => steps.forEach((step, i) => pluck(step, time + i * gap, gain));
+  const sounds = {
+    pick: t => { block(t, 1150, .6); block(t + .06, 1400, .45); },
+    drop: (t, n) => { ring(210, t, .5, .16, effects, 560); pluck(4 + n, t + .03, 1.1); },
+    wrong: t => { block(t, 330, .5); block(t + .13, 260, .5); },
+    boil: t => { gong(t, .4, 196); sweep([0, 2, 4], t + .05, .07, .4); },
+    ready: t => { ring(1175, t, .28, .9); ring(1760, t + .14, .24, 1.1); },
+    serve: t => { sweep([5, 6, 7, 8, 9, 10, 12], t, .05, .42); gong(t + .34, .35, 165); },
+    bill: t => { block(t, 900, .45); pluck(5, t + .05, .8, effects, true); },
+    start: t => { gong(t, .8, 110); sweep([0, 2, 3, 5], t + .25, .09, .45); },
+    rank: t => { gong(t, .7, 110); sweep([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15], t + .12, .06, .42); gong(t + .95, .5, 220); },
+    toggle: t => sweep([5, 8], t, .1, .5)
+  };
+  return {
+    play: (name, time, n = 0) => sounds[name](time, n),
+    tick(index, time) {
+      const bar = Math.floor(index / 16) % PHRASES.length;
+      const beat = index % 16;
+      const note = PHRASES[bar][beat];
+      if (note !== null) pluck(note, time, beat % 4 ? .6 : .8, music, beat === 0 && bar % 2 === 1);
+      if (beat % 8 === 0) pluck(BASS[bar][beat / 8], time, .8, music);
+      if (beat % 8 === 4) block(time, 820, .22, music);
+      if (beat === 14) block(time, 980, .14, music);
+      if (FLUTE[bar] && beat % 8 === 0) flute(FLUTE[bar][beat / 8] + 5, time, STEP * 7, .2);
+    }
+  };
+}
+function sfx(name, n = 0) {
+  if (muted || !window.AudioContext) return;
+  if (!audio) {
+    audio = new AudioContext();
+    kit = createKit(audio, audio.destination);
+  }
+  if (audio.state === "suspended") audio.resume().catch(() => {});
+  kit.play(name, audio.currentTime + .01, n);
+}
+setInterval(() => {
+  // Music plays from the first shift on, and rests while the game is paused.
+  if (!audio || muted || pausedAt !== null || audio.state !== "running") return;
+  if (nextStep < audio.currentTime) nextStep = audio.currentTime + .08;
+  while (nextStep < audio.currentTime + .35) {
+    kit.tick(musicStep, nextStep);
+    musicStep += 1;
+    nextStep += STEP;
+  }
+}, 100);
+document.addEventListener("visibilitychange", () => {
+  if (!audio) return;
+  if (document.hidden) audio.suspend().catch(() => {});
+  else if (!muted) audio.resume().catch(() => {});
+});
+function showSound() {
   get("sound").setAttribute("aria-pressed", String(!muted));
   get("sound").title = muted ? "เปิดเสียง" : "ปิดเสียง";
   get("sound").innerHTML = icon(muted ? "mute" : "sound");
-  playTone(500);
-});
-
-function playTone(frequency) {
-  if (muted || !window.AudioContext) return;
-  audio ??= new AudioContext();
-  if (audio.state === "suspended") audio.resume().catch(() => {});
-  const time = audio.currentTime;
-  const note = audio.createOscillator();
-  const volume = audio.createGain();
-  note.type = "sine";
-  note.frequency.value = frequency;
-  volume.gain.setValueAtTime(.0001, time);
-  volume.gain.exponentialRampToValueAtTime(.09, time + .02);
-  volume.gain.exponentialRampToValueAtTime(.0001, time + .18);
-  note.connect(volume).connect(audio.destination);
-  note.start(time);
-  note.stop(time + .19);
 }
+get("sound").addEventListener("click", () => {
+  muted = !muted;
+  try { localStorage.setItem(SOUND_KEY, muted ? "off" : "on"); } catch { /* not remembered */ }
+  showSound();
+  if (muted) audio?.suspend().catch(() => {});
+  else sfx("toggle");
+});
+try { muted = localStorage.getItem(SOUND_KEY) === "off"; } catch { muted = false; }
+showSound();
+
 
 // --- shifts: random bills against the clock ---
 const ORDERS_PER_SHIFT = 5;
@@ -705,6 +860,8 @@ let checking = false;
 let boardView = 0;
 let clockTotal = 0;
 let clockStart = null;
+let pausedAt = null;
+let clockWasRunning = false;
 
 const pieces = recipe => Object.values(recipe.wants).reduce((sum, qty) => sum + qty, 0);
 const shiftDone = () => shiftOrder === ORDERS_PER_SHIFT - 1;
@@ -742,12 +899,16 @@ function pauseClock() {
 setInterval(() => { if (clockStart !== null) showClock(); }, 100);
 
 function startShift() {
-  for (const id of ["start", "result", "board"]) if (get(id).open) get(id).close();
+  pausedAt = null;
+  held = null;
+  showHeld();
+  for (const id of ["start", "result", "board", "pause"]) if (get(id).open) get(id).close();
   drawDeck();
   orderIndex += served ? 1 : 0;
   selected = [];
   phase = "prep";
   shiftActive = true;
+  sfx("start");
   shiftSaved = false;
   clockTotal = 0;
   boardRequest = null;
@@ -757,10 +918,38 @@ function startShift() {
   showCategory(firstNeededCategory());
   render();
 }
+// --- pause and restart ---
+function openPause(restarting) {
+  if (checking) return;
+  if (restarting && shiftSaved) { startShift(); return; }
+  pausedAt = performance.now();
+  clockWasRunning = clockStart !== null;
+  if (clockWasRunning) pauseClock();
+  get("pause-title").textContent = restarting ? "เริ่มกะใหม่ไหม" : "พักอยู่";
+  get("pause-text").textContent = restarting
+    ? "เวลาและบิลของกะนี้จะหายไป แล้วสุ่มบิลใหม่ทั้งหมด"
+    : `หยุดเวลาไว้ที่ ${formatTime(clockTotal, 1)} บิลที่ ${shiftOrder + 1} จาก ${ORDERS_PER_SHIFT}`;
+  get("pause").showModal();
+}
+get("pause-open").addEventListener("click", () => openPause(false));
+get("restart").addEventListener("click", () => openPause(true));
+get("pause-restart").addEventListener("click", startShift);
+// Closing the window any other way carries on from where the game stopped.
+get("pause").addEventListener("close", () => {
+  if (pausedAt === null) return;
+  const away = performance.now() - pausedAt;
+  pausedAt = null;
+  if (clockWasRunning) runClock();
+  if (phase === "cooking") {
+    cookStart += away;
+    requestAnimationFrame(cookingTick);
+  }
+});
 function nextOrder() {
   orderIndex += 1;
   shiftOrder += 1;
   recipeIndex = deck[shiftOrder];
+  sfx("bill");
   runClock();
 }
 
@@ -861,7 +1050,7 @@ async function finishShift() {
     try { name = localStorage.getItem(NAME_KEY) ?? ""; } catch { /* no saved name */ }
     get("staff-name").value = name;
     get("staff-name").select();
-    playTone(990);
+    sfx("rank");
   }
 }
 get("name-form").addEventListener("submit", async event => {

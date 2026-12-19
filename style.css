@@ -409,7 +409,7 @@ header{background:#223e36;color:#f4eeda;border-color:#af9b68}.brand-name,.brand-
 .shift{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;padding:6px 10px;border-radius:8px;background:#e4ead6;color:#294738;font-size:12px;line-height:18px;font-weight:700}
 .shift time{font-size:20px;line-height:24px;font-variant-numeric:tabular-nums}
 /* start, result and board */
-#start,#result,#board{width:min(440px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;background:#fff9e8;border:2px solid #375d48}
+#start,#result,#pause,#board{width:min(440px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;background:#fff9e8;border:2px solid #375d48}
 #start h2,#result h2,#board h2{color:#294738}
 #start p,#result p{margin:8px 0 16px;font-size:14px;line-height:22px;color:#4d4a38}
 .dialog-actions{display:flex;gap:8px;margin-top:16px}
@@ -493,8 +493,16 @@ header{background:#223e36;color:#f4eeda;border-color:#af9b68}.brand-name,.brand-
 .placard{border:2px solid #5d3a16;border-radius:10px;background:linear-gradient(#f9dfa0,#e6bc68);color:#472a0d;box-shadow:inset 0 2px 0 #fff3cc,0 3px 0 #5d3a16}
 .steps li:not(:last-child)::after,.step-num{border-color:#8a5a25}
 .station-label{border:2px solid #10241c;border-radius:8px;background:#2c5a41;color:#fff0c8;box-shadow:0 3px 0 #10241c}
+/* pause and restart */
+.bill-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.bill-tools .secondary{margin:0;min-height:40px;padding:4px 6px;gap:6px;border:2px solid #10241c;border-radius:10px;background:linear-gradient(#f7efd2,#dccd9f);color:#2b3f30;white-space:nowrap;box-shadow:inset 0 2px 0 #fffbe8,0 3px 0 #10241c}
+.bill-tools .secondary:hover:not(:disabled){background:linear-gradient(#fffae3,#e9dcb2)}
+.bill-tools .secondary:active:not(:disabled){transform:translateY(2px);box-shadow:inset 0 2px 0 #fffbe8,0 1px 0 #10241c}
+.bill-tools .secondary:disabled{border-color:#b79a68;background:#e6d4a8;color:#65492c;box-shadow:none}
+#pause p{margin:8px 0 0;font-size:15px;line-height:24px;color:#4d4a38}
+#pause::backdrop{background:#10241c}
 /* windows */
-dialog,#start,#result,#board,#catalog{border:24px solid #2c5a41;border-image:var(--skin-frame) 70 stretch;border-radius:16px;padding:16px 18px 18px;background:radial-gradient(circle at 50% 0,#fffbee,#f3e4bf) padding-box;box-shadow:0 18px 44px #0008}
+dialog,#start,#result,#pause,#board,#catalog{border:24px solid #2c5a41;border-image:var(--skin-frame) 70 stretch;border-radius:16px;padding:16px 18px 18px;background:radial-gradient(circle at 50% 0,#fffbee,#f3e4bf) padding-box;box-shadow:0 18px 44px #0008}
 dialog h2,#start h2,#result h2,#board h2{color:#8c2a20}
 #board .catalog-head,#catalog .catalog-head{margin-bottom:2px}
 dialog .icon-button{flex:none;border:2px solid #5a1209;border-radius:10px;background:linear-gradient(#f0603c,#b92c1c);color:#fff6dd;font-size:20px;font-weight:700;box-shadow:inset 0 2px 0 #ffb08f,0 3px 0 #5a1209}
@@ -525,7 +533,10 @@ dialog .icon-button:hover{background:linear-gradient(#fa7450,#c93723)}
  .layout.kitchen .counter-title{padding:0 12px}.layout.kitchen .counter-title h1{font-size:18px;line-height:22px}.layout.kitchen .counter-title .icon{width:18px;height:18px}
  .layout.kitchen .shift{padding:4px 6px}
  .layout .primary:not(:disabled),.layout .primary:disabled{min-height:44px;font-size:13px}
+ .layout .ticket-row{min-height:27px;line-height:17px}.layout .ticket-list{margin-top:6px;padding:4px 0}.layout .reward{padding:7px 0}.layout .controls{padding-top:7px}
+ .layout .progress{flex-wrap:nowrap;font-size:11px;white-space:nowrap;gap:2px}.layout .feedback{margin:5px 0 7px}.layout .bill-tools{margin-top:9px}.layout .served-count{padding-top:8px}
+ .layout .bill-tools{gap:4px}.layout .bill-tools .icon{display:none}.layout .bill-tools .secondary{min-height:40px;padding:2px;font-size:12px}
  .layout .check{width:14px;height:14px;border-width:1.5px}
  .tab-step{width:34px;height:34px}.tab{padding:3px 9px}
- dialog,#start,#result,#board,#catalog{border-width:16px;padding:12px}
+ dialog,#start,#result,#pause,#board,#catalog{border-width:16px;padding:12px}
 }
