@@ -1032,7 +1032,7 @@ async function finishShift() {
   boardRequest = null;
   shiftActive = false;
   // Without a ticket from the server the time can only go on this device's board.
-  result = { ms: Math.round(clockTotal), ticket, online: board.online && Boolean(ticket) };
+  result = { ms: Math.round(clockTotal), deck: [...deck], ticket, online: board.online && Boolean(ticket) };
   const rows = result.online ? board.rows : readBoard();
   const rank = rankIn(rows, result.ms);
   const ranked = rank <= BOARD_SIZE;
@@ -1081,6 +1081,7 @@ get("name-form").addEventListener("submit", async event => {
   }
   try { localStorage.setItem(NAME_KEY, name); } catch { /* not remembered */ }
   shiftSaved = true;
+  Object.assign(result, { name, rank });
   get("result").close();
   openBoard(rank, board);
 });
@@ -1091,6 +1092,140 @@ get("result-again").addEventListener("click", startShift);
 get("board-again").addEventListener("click", startShift);
 // Any way of closing the start dialog (button or Esc) starts the shift.
 get("start").addEventListener("close", () => { if (!shiftActive) startShift(); });
+
+// --- share the result as a story picture ---
+const GAME_URL = "https://mala-corner.vercel.app";
+let storyFile = null;
+let storyUrl = null;
+let storyView = 0;
+
+async function loadPicture(src) {
+  const picture = new Image();
+  picture.src = src;
+  await picture.decode();
+  return picture;
+}
+// Draws a picture frame: fixed corners, stretched edges, like CSS border-image.
+function drawFrame(pen, picture, [sliceX, sliceY], [edgeX, edgeY], x, y, w, h) {
+  const { width, height } = picture;
+  const from = [[0, sliceX, width - sliceX, width], [0, sliceY, height - sliceY, height]];
+  const to = [[x, x + edgeX, x + w - edgeX, x + w], [y, y + edgeY, y + h - edgeY, y + h]];
+  for (let row = 0; row < 3; row += 1) for (let col = 0; col < 3; col += 1) {
+    const [sx, sy, dx, dy] = [from[0][col], from[1][row], to[0][col], to[1][row]];
+    pen.drawImage(picture, sx, sy, from[0][col + 1] - sx, from[1][row + 1] - sy, dx, dy, to[0][col + 1] - dx, to[1][row + 1] - dy);
+  }
+}
+async function drawStory(shift) {
+  const [backdrop, frame, banner, ...bowls] = await Promise.all(
+    [art.backdrop, art.skin.frame, art.skin.banner, ...shift.deck.map(index => art.served[index] ?? art.bowl)].map(loadPicture));
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 1920;
+  const pen = canvas.getContext("2d");
+  const family = getComputedStyle(document.body).fontFamily;
+  const write = (text, y, size, color, widest = 800) => {
+    // Shrink long lines (names can be 16 wide letters) until they fit.
+    do { pen.font = `700 ${size}px ${family}`; size -= 2; } while (pen.measureText(text).width > widest && size > 24);
+    pen.fillStyle = color;
+    pen.fillText(text, 540, y);
+  };
+  const box = (x, y, w, h, r, fill) => {
+    pen.beginPath();
+    pen.roundRect(x, y, w, h, r);
+    pen.fillStyle = fill;
+    pen.fill();
+  };
+  pen.textAlign = "center";
+  pen.textBaseline = "middle";
+  const scale = Math.max(1080 / backdrop.width, 1920 / backdrop.height);
+  pen.drawImage(backdrop, (1080 - backdrop.width * scale) / 2, 0, backdrop.width * scale, backdrop.height * scale);
+  pen.fillStyle = "#0a122b73";
+  pen.fillRect(0, 0, 1080, 1920);
+
+  // Instagram covers roughly the top 250 and the bottom 340 pixels, so everything sits between them.
+  box(110, 365, 860, 1000, 20, "#f8edcf");
+  drawFrame(pen, frame, [70, 70], [66, 66], 70, 325, 940, 1080);
+  drawFrame(pen, banner, [40, 27], [52, 35], 90, 255, 900, 150);
+  write("ร้านหม้อไฟของฮองเฮา", 330, 76, "#ffefc4");
+  write(`ทำหม่าล่าครบ ${ORDERS_PER_SHIFT} บิลใน`, 462, 48, "#8c2a20");
+  box(200, 510, 680, 190, 28, "#12241b");
+  write(formatTime(shift.ms), 610, 150, "#ffcf5c", 620);
+  let top = 735;
+  if (shift.name) { write(shift.name, 752, 54, "#294738"); top = 795; }
+  if (shift.online && shift.rank <= BOARD_SIZE) {
+    const y = top + 5;
+    box(270, y, 540, 72, 36, "#8c2a20");
+    write(shift.rank === 1 ? "พนักงานดีเด่นอันดับ 1" : `พนักงานดีเด่นอันดับ ${shift.rank}`, y + 37, 40, "#ffefc4");
+    top = y + 72;
+  }
+  // Three bowls over two, centred in the room that is left.
+  const size = Math.min(255, (1335 - top) / 1.86);
+  const first = top + (1335 - top - size * 1.86) / 2;
+  pen.shadowColor = "#4a250a80";
+  pen.shadowBlur = 16;
+  pen.shadowOffsetY = 10;
+  bowls.forEach((bowl, index) => {
+    const row = index < 3 ? 0 : 1;
+    const count = row ? bowls.length - 3 : Math.min(3, bowls.length);
+    pen.drawImage(bowl, 540 + (index - row * 3 - count / 2) * size, first + row * size * .86, size, size);
+  });
+  pen.shadowColor = "transparent";
+  write("ใครทำไวกว่านี้บ้าง", 1452, 58, "#fff6dd");
+  write(GAME_URL.replace("https://", ""), 1519, 42, "#ffcf5c");
+  write("ผู้จัดทำ Aumzaap", 1572, 32, "#fff6dd");
+  return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("no picture")), "image/jpeg", .92));
+}
+async function openShare() {
+  const view = storyView += 1;
+  const note = get("share-note");
+  storyFile = null;
+  get("share-img").hidden = true;
+  get("share-send").hidden = true;
+  get("share-save").disabled = true;
+  note.textContent = "กำลังทำรูป";
+  get("share").showModal();
+  try {
+    const blob = await drawStory(result);
+    if (view !== storyView) return;
+    storyFile = new File([blob], "mala-corner-story.jpg", { type: "image/jpeg" });
+  } catch {
+    if (view === storyView) note.textContent = "ทำรูปไม่สำเร็จ ปิดหน้านี้แล้วลองใหม่อีกครั้ง";
+    return;
+  }
+  if (storyUrl) URL.revokeObjectURL(storyUrl);
+  storyUrl = URL.createObjectURL(storyFile);
+  get("share-img").src = storyUrl;
+  get("share-img").alt = `รูปผลกะ เวลา ${formatTime(result.ms)}`;
+  get("share-img").hidden = false;
+  get("share-save").disabled = false;
+  // Only phones and tablets have Instagram in their share sheet.
+  const canSend = matchMedia("(pointer: coarse)").matches && Boolean(navigator.canShare?.({ files: [storyFile] }));
+  get("share-send").hidden = !canSend;
+  note.textContent = canSend
+    ? "กดแชร์แล้วเลือก Instagram จากนั้นเลือกสตอรี่ ถ้าไม่เจอ ให้บันทึกรูปแล้วเปิดจากในแอป"
+    : "บันทึกรูปนี้ แล้วเลือกลงสตอรี่จากแอป Instagram ในมือถือ";
+}
+get("share-send").addEventListener("click", async () => {
+  // Picture only: some apps drop the picture when text or a link comes with it.
+  try { await navigator.share({ files: [storyFile] }); } catch (error) {
+    if (error.name !== "AbortError") get("share-note").textContent = "เปิดหน้าแชร์ไม่ได้ ให้บันทึกรูปแล้วลงสตอรี่จากแอป Instagram";
+  }
+});
+get("share-save").addEventListener("click", () => {
+  const link = document.createElement("a");
+  link.href = storyUrl;
+  link.download = storyFile.name;
+  link.click();
+  get("share-note").textContent = "ถ้ารูปไม่ถูกบันทึก ให้แตะค้างที่รูปแล้วเลือกบันทึก";
+});
+get("share-link").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(GAME_URL);
+    get("share-note").textContent = "คัดลอกลิงก์แล้ว วางในสติกเกอร์ลิงก์ของสตอรี่ได้เลย";
+  } catch { get("share-note").textContent = `ลิงก์เกม: ${GAME_URL}`; }
+});
+get("result-share").addEventListener("click", openShare);
+get("board-share").addEventListener("click", openShare);
 
 drawDeck();
 showCategory(firstNeededCategory());

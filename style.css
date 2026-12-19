@@ -530,7 +530,7 @@ dialog .icon-button:hover{background:linear-gradient(#fa7450,#c93723)}
  .layout.kitchen .clip{width:88px;height:44px;top:calc(var(--board) * -1 - 16px)}
  .layout.kitchen .prep h2,.layout.kitchen .counter-title{min-height:36px;border-width:8px 12px}
  .layout.kitchen .prep h2{padding:0 12px;font-size:16px;line-height:20px}
- .layout.kitchen .counter-title{padding:0 12px}.layout.kitchen .counter-title h1{font-size:18px;line-height:22px}.layout.kitchen .counter-title .icon{width:18px;height:18px}
+ .layout.kitchen .counter-title{padding:0 6px;gap:5px}.layout.kitchen .counter-title h1{font-size:16px;line-height:22px}.layout.kitchen .counter-title .icon{width:18px;height:18px}
  .layout.kitchen .shift{padding:4px 6px}
  .layout .primary:not(:disabled),.layout .primary:disabled{min-height:44px;font-size:13px}
  .layout .ticket-row{min-height:27px;line-height:17px}.layout .ticket-list{margin-top:6px;padding:4px 0}.layout .reward{padding:7px 0}.layout .controls{padding-top:7px}
@@ -540,3 +540,21 @@ dialog .icon-button:hover{background:linear-gradient(#fa7450,#c93723)}
  .tab-step{width:34px;height:34px}.tab{padding:3px 9px}
  dialog,#start,#result,#pause,#board,#catalog{border-width:16px;padding:12px}
 }
+
+/* share to a story */
+#share{width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow-y:auto}
+#share .story{display:flex;justify-content:center;height:min(50dvh,480px);margin:8px 0 12px}
+#share .story img{height:100%;aspect-ratio:9/16;border-radius:10px;box-shadow:0 4px 12px #0007}
+#share .story img[hidden]{display:none}
+#share p{margin:8px 0 0;min-height:40px;font-size:14px;line-height:20px;color:#4d4a38}
+#share .dialog-actions{flex-wrap:wrap;margin-top:10px}
+#share .dialog-actions [hidden]{display:none}
+#share #share-send{flex-basis:100%}
+#share .secondary,#result-share{white-space:nowrap}
+#result-share{width:100%;margin:10px 0 0;min-height:46px;border:2px solid #10241c;border-radius:12px;background:linear-gradient(#f7efd2,#dccd9f);color:#2b3f30;box-shadow:inset 0 2px 0 #fffbe8,0 4px 0 #10241c;font-size:16px}
+#result-share:hover{background:linear-gradient(#fffae3,#e9dcb2)}
+dialog .credit,#start .credit{margin:16px 0 0;font-size:13px;line-height:20px;text-align:center;color:#5b5a45}
+.credit b{color:#8c2a20}
+.table{position:relative;padding-bottom:64px}
+.maker{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:4px 16px;border:2px solid #10241c;border-radius:999px;background:#2c5a41;color:#fff0c8;font-size:13px;line-height:20px;white-space:nowrap;box-shadow:0 3px 0 #10241c}
+.maker b{color:#ffcf5c}
